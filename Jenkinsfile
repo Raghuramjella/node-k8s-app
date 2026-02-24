@@ -1,59 +1,48 @@
 pipeline {
     agent any
 
+    environment {
+        IMAGE = "raghuram004/node-k8s-app"
+    }
+
     stages {
 
         stage('Checkout from GitHub') {
             steps {
                 git branch: 'master',
-                    url: 'https://github.com/laxmi916/node-k8s-app.git'
+                    url: 'https://github.com/raghuramjella/node-k8s-app.git'
             }
         }
 
         stage('Install Dependencies') {
             steps {
-                sh 'npm install'
+                bat 'npm install'
             }
         }
 
         stage('Build Docker Image') {
             steps {
-                sh '''
-                docker build -t my-k8s-app:${BUILD_NUMBER} .
-                docker tag my-k8s-app:${BUILD_NUMBER} laxmi916/my-k8s-app:${BUILD_NUMBER}
+                bat '''
+                docker build -t %IMAGE%:%BUILD_NUMBER% .
+                docker tag %IMAGE%:%BUILD_NUMBER% %IMAGE%:latest
                 '''
             }
         }
 
         stage('Push Docker Image') {
             steps {
-                sh 'docker push laxmi916/my-k8s-app:${BUILD_NUMBER}'
+                bat '''
+                docker push %IMAGE%:%BUILD_NUMBER%
+                docker push %IMAGE%:latest
+                '''
             }
         }
 
-    stage('Start Minikube if not running') {
-    steps {
-        sh '''
-        if ! minikube status | grep -q "apiserver: Running"; then
-            echo "Minikube is not running. Starting now..."
-            minikube start --driver=docker --memory=2048 --cpus=2
-        fi
-        '''
-    }
-}
-
         stage('Deploy to Kubernetes') {
             steps {
-                sh '''
-                # Replace image tag inside deployment.yaml
-                sed -i "s/IMAGE_TAG/${BUILD_NUMBER}/g" k8s/deployment.yaml
-
-                # Load image into Minikube
-                minikube image load laxmi916/my-k8s-app:${BUILD_NUMBER}
-
-                # Apply manifests
-                minikube kubectl -- apply -f k8s/deployment.yaml
-                minikube kubectl -- apply -f k8s/service.yaml
+                bat '''
+                kubectl apply -f k8s\\deployment.yaml
+                kubectl apply -f k8s\\service.yaml
                 '''
             }
         }
